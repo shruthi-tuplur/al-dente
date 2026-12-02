@@ -351,7 +351,7 @@ export default function IntakeCard({ proposal }: { proposal: IntakeProposal }) {
               <ApproveAllBar bulk={bulk} />
               <ul>
                 {extracted.clauses.map((clause) => {
-                  const value = describeTerms(clause)
+                  const value = describeTerms(clause.clause_type, clause.terms)
                   return (
                     <li key={clause.clause_type}>
                       <div className="extracted-row">

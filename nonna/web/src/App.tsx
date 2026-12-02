@@ -28,9 +28,30 @@ export default function App() {
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  // Scroll to the newest message
+     // Scrolling like Claude: when you send a message, it moves to the top of the chat and Nonna's
+  // reply appears under it. Nothing moves while she answers, so you read her reply top to bottom.
+  const userCount = useRef(0)
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const count = messages.filter((m) => m.role === 'user').length
+    const sent = count > userCount.current
+    userCount.current = count
+    if (!sent) return
+    // Wait a frame so the message box finishes shrinking first, or the scroll gets cancelled
+    const frame = requestAnimationFrame(() => {
+      const chat = endRef.current?.closest<HTMLElement>('.chat')
+      const mine = chat?.querySelectorAll<HTMLElement>('.row-user')
+      const latest = mine && mine.length > 0 ? mine[mine.length - 1] : null
+      if (!chat || !latest || !latest.parentElement) return
+      // Leave exactly enough room under your message for it to reach the top of the chat
+      const gap = parseFloat(getComputedStyle(latest.parentElement).rowGap) || 0
+      const padding = parseFloat(getComputedStyle(chat).paddingBottom) || 0
+      const room = chat.clientHeight - latest.offsetHeight - 24 - gap - padding
+      chat.style.setProperty('--reply-room', `${Math.max(room, 0)}px`)
+      // Scroll only the chat, never the whole page
+      const top = chat.scrollTop + latest.getBoundingClientRect().top - chat.getBoundingClientRect().top - 24
+      chat.scrollTo({ top, behavior: 'smooth' })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [messages])
 
   // Grow the message box as you type (up to a limit), and shrink it after sending

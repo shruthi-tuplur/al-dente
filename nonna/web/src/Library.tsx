@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatDate } from './format'
 import AsAmended from './AsAmended'
 import DraftTab from './Draft'
@@ -56,6 +56,12 @@ function ContractCard({
   onFixed: (outcome: FixOutcome) => void
 }) {
   const [panel, setPanel] = useState<Panel>(target ? 'full' : null)
+  const cardRef = useRef<HTMLDetailsElement>(null)
+
+  // Opened from a link: bring this contract into view (the highlight scrolls itself if there is one)
+  useEffect(() => {
+    if (target && !target.section && !target.quote) cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [target])
   const titles = new Map(library.contracts.map(({ contract: c }) => [c.id, c.title]))
   const amendments = library.contracts.filter(({ contract: c }) => c.amends_contract_id === contract.id).length
   const parent = contract.parent_contract_id ?? contract.amends_contract_id
@@ -72,7 +78,7 @@ function ContractCard({
   const toggle = (next: Panel) => setPanel((current) => (current === next ? null : next))
 
   return (
-    <details className="lib-contract" open={target !== null || undefined}>
+    <details ref={cardRef} className="lib-contract" open={target !== null || undefined}>
       <summary>
         <span className="lib-contract-title">{contract.title}</span>
         <span className="card-meta">{formatDate(contract.effective_date)}</span>
@@ -203,7 +209,7 @@ export default function Library({
   onJumped?: () => void
 } = {}) {
   const [incoming] = useState(openDraft)
-  const [jump] = useState(jumpTo)
+  const [jump, setJump] = useState(jumpTo) // a contract to open with a section highlighted
   const [vendors, setVendors] = useState<CounterpartySummary[] | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(openDraft?.counterparty_id ?? null)
   const [library, setLibrary] = useState<CounterpartyLibrary | null>(null)
@@ -398,6 +404,10 @@ export default function Library({
                 notes={notes}
                 onChanged={refresh}
                 onOpenNotes={() => setTab('notes')}
+                onOpenContract={(target) => {
+                  setJump(target)
+                  setTab('contracts')
+                }}
               />
             )}
             {shownTab === 'contracts' && (

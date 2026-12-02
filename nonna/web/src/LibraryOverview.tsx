@@ -7,8 +7,16 @@ import { CLAUSE_LABELS, formatDate, todayISO } from './format'
 import type { ClauseType } from './format'
 import { ClauseRow, clauseSummary } from './LibraryRows'
 import type { Status } from './LibraryRows'
+import type { LibraryTarget } from './LibraryLink'
 import { CAN_EDIT, fetchVendorDeadlines } from './nonnaApi'
-import type { CounterpartyLibrary, LibraryClause, LibraryContract, LibrarySection, RelationshipNotes } from './nonnaApi'
+import type {
+  CounterpartyLibrary,
+  LibraryClause,
+  LibraryContract,
+  LibrarySection,
+  OnePagerDeadline,
+  RelationshipNotes,
+} from './nonnaApi'
 import { PlaybookBadge } from './Playbook'
 import { NotesStrip } from './RelationshipNotes'
 import WhichTermControls from './TermControls'
@@ -107,34 +115,111 @@ function TermLine({
   )
 }
 
+// "in 12 days", "tomorrow", "today"
+function countdown(days: number | null): string {
+  if (days === null) return ''
+  if (days === 0) return 'today'
+  if (days === 1) return 'tomorrow'
+  return `in ${days} days`
+}
+
+// What the date is for, worked out from which date it is
+function deadlineHeadline(row: OnePagerDeadline): string {
+  if (row.action_date && row.action_date === row.notice_deadline) return 'Last day to send notice of non-renewal'
+  if (row.auto_renews) return 'Renews'
+  return 'Contract expires'
+}
+
+// One deadline: what it is, when, the plain-English summary, and links to the contracts behind it
+function DeadlineItem({
+  row,
+  library,
+  onOpenContract,
+}: {
+  row: OnePagerDeadline
+  library: CounterpartyLibrary
+  onOpenContract: (target: LibraryTarget) => void
+}) {
+  const contracts = new Map(library.contracts.map(({ contract, clauses }) => [contract.id, { contract, clauses }]))
+  const name = (id: number, title: string) => {
+    const found = contracts.get(id)
+    return found ? shortName(found.contract) : title
+  }
+  const termClause = contracts.get(row.term_source.id)?.clauses.find((c) => c.id === row.clause_id)
+  const sameContract = row.source.id === row.term_source.id
+
+  return (
+    <li className="deadline-item">
+      <p className="deadline-head">
+        <span className="deadline-what">{deadlineHeadline(row)}</span>
+        <span className="deadline-when">
+          {row.action_date ? formatDate(row.action_date) : ''} {row.days_until !== null && `· ${countdown(row.days_until)}`}
+        </span>
+      </p>
+      <p className="deadline-summary">{row.summary}</p>
+      <p className="deadline-links">
+        <span className="deadline-for">For {name(row.source.id, row.source.title)}</span>
+        <button
+          type="button"
+          className="lib-link"
+          onClick={() =>
+            onOpenContract({
+              contractId: row.term_source.id,
+              section: termClause?.section_number ?? null,
+              quote: termClause?.full_text ?? null,
+            })
+          }
+        >
+          {sameContract ? 'Read the term' : `Read the term in ${name(row.term_source.id, row.term_source.title)}`}
+          {termClause?.section_number ? ` (§${termClause.section_number})` : ''}
+        </button>
+        {!sameContract && (
+          <button
+            type="button"
+            className="lib-link"
+            onClick={() => onOpenContract({ contractId: row.source.id, section: null, quote: null })}
+          >
+            Open {name(row.source.id, row.source.title)}
+          </button>
+        )}
+      </p>
+    </li>
+  )
+}
+
 function Attention({
   library,
   status,
   openCalls,
   onShowCalls,
+  onOpenContract,
 }: {
   library: CounterpartyLibrary
   status: Status
   openCalls: number
   onShowCalls: () => void
+  onOpenContract: (target: LibraryTarget) => void
 }) {
-  const [nextDate, setNextDate] = useState<{ date: string; summary: string } | null>(null)
+  const [upcoming, setUpcoming] = useState<OnePagerDeadline[]>([])
+  const [showDates, setShowDates] = useState(false)
 
   useEffect(() => {
     let current = true
     const today = todayISO()
     fetchVendorDeadlines(library.counterparty.id)
       .then(({ rows }) => {
-        const upcoming = rows
+        const next = rows
           .filter((r) => r.action_date && r.action_date >= today)
-          .sort((a, b) => (a.action_date ?? '').localeCompare(b.action_date ?? ''))[0]
-        if (current) setNextDate(upcoming ? { date: upcoming.action_date!, summary: upcoming.summary } : null)
+          .sort((a, b) => (a.action_date ?? '').localeCompare(b.action_date ?? ''))
+        if (current) setUpcoming(next)
       })
-      .catch(() => current && setNextDate(null))
+      .catch(() => current && setUpcoming([]))
     return () => {
       current = false
     }
   }, [library])
+
+  const nextDate = upcoming[0] ?? null
 
   const clauses = library.contracts.flatMap(({ clauses: c }) => c)
   const pending = clauses.filter((c) => c.review_status === 'pending').length
@@ -142,6 +227,7 @@ function Attention({
     const a = status.playbook[c.id]
     return status.agreed.has(c.id) && a && a.tier === 'outside' && !a.exception
   }).length
+
   // Calls to make, terms to review, and playbook flags are the legal team's to-do list.
   // Read-only users can't act on them, so they only see the next deadline.
   const items = [
@@ -161,9 +247,15 @@ function Attention({
       </span>
     ),
     nextDate && (
-      <span key="date" className="attention-chip" title={nextDate.summary}>
-        Next deadline: {formatDate(nextDate.date)}
-      </span>
+      <button
+        key="date"
+        type="button"
+        className="attention-chip"
+        aria-expanded={showDates}
+        onClick={() => setShowDates(!showDates)}
+      >
+        Next deadline: {formatDate(nextDate.action_date!)} {showDates ? '▴' : '▾'}
+      </button>
     ),
   ].filter(Boolean)
 
@@ -175,6 +267,13 @@ function Attention({
         <p className="attention-none">✓ Nothing needs your attention right now.</p>
       ) : (
         <div className="attention-row">{items}</div>
+      )}
+      {showDates && upcoming.length > 0 && (
+        <ul className="deadline-panel">
+          {upcoming.slice(0, 3).map((row) => (
+            <DeadlineItem key={row.clause_id} row={row} library={library} onOpenContract={onOpenContract} />
+          ))}
+        </ul>
       )}
     </section>
   )
@@ -245,12 +344,14 @@ export default function LibraryOverview({
   notes,
   onChanged,
   onOpenNotes,
+  onOpenContract,
 }: {
   library: CounterpartyLibrary
   status: Status
   notes: RelationshipNotes | null
   onChanged: () => void
   onOpenNotes: () => void
+  onOpenContract: (target: LibraryTarget) => void // opens a contract in the Contracts tab, section highlighted
 }) {
   const [openCalls, setOpenCalls] = useState(0)
   const callsRef = useRef<HTMLDivElement>(null)
@@ -262,6 +363,7 @@ export default function LibraryOverview({
         status={status}
         openCalls={openCalls}
         onShowCalls={() => callsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        onOpenContract={onOpenContract}
       />
 
       <div ref={callsRef}>

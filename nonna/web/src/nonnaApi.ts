@@ -160,7 +160,7 @@ export async function askNonna(conversation: Message[]): Promise<NonnaReply> {
     .filter((m) => !m.pending && !m.attachment && !m.intake && m.text.trim() !== '')
     .map((m) => ({ role: m.role === 'nonna' ? 'assistant' : 'user', content: m.text }))
 
-  const response = await fetch('/api/chat', {
+  const response = await apiFetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ messages }),
@@ -179,7 +179,7 @@ export async function uploadContract(file: File): Promise<IntakeProposal> {
   const form = new FormData()
   form.append('file', file)
 
-  const response = await fetch('/api/contracts/intake', { method: 'POST', body: form })
+  const response = await apiFetch('/api/contracts/intake', { method: 'POST', body: form })
 
   if (!response.ok) {
     throw new Error(await errorDetail(response, `Nonna couldn't read that file (error ${response.status}).`))
@@ -211,7 +211,7 @@ export interface SavedContract {
 
 // Save a contract after the attorney confirms its details
 export async function saveContract(request: SaveContractRequest): Promise<SavedContract> {
-  const response = await fetch('/api/contracts', {
+  const response = await apiFetch('/api/contracts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
@@ -250,7 +250,7 @@ export interface ExtractionResult {
 
 // Pull the key terms out of a saved contract (saved as pending review)
 export async function extractContract(contractId: number): Promise<ExtractionResult> {
-  const response = await fetch(`/api/contracts/${contractId}/extract`, { method: 'POST' })
+  const response = await apiFetch(`/api/contracts/${contractId}/extract`, { method: 'POST' })
 
   if (!response.ok) {
     throw new Error(await errorDetail(response, `Nonna couldn't pull the key terms (error ${response.status}).`))
@@ -290,7 +290,7 @@ export async function reviewClause(
   correction?: { values: Corrections; asChange?: boolean },
   gcSignOff?: GcSignOff,
 ): Promise<ReviewOutcome> {
-  const response = await fetch(`/api/clauses/${clauseId}/reviews`, {
+  const response = await apiFetch(`/api/clauses/${clauseId}/reviews`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -339,7 +339,7 @@ export interface QueueItem {
 
 // Every extracted clause still waiting for an attorney, oldest upload first
 export async function fetchReviewQueue(): Promise<QueueItem[]> {
-  const response = await fetch('/api/review-queue')
+  const response = await apiFetch('/api/review-queue')
   if (!response.ok) throw new Error(await errorDetail(response, "Nonna couldn't load the review queue."))
   return (await response.json()) as QueueItem[]
 }
@@ -403,7 +403,7 @@ export interface LibrarySection {
 }
 
 export async function fetchCounterparties(): Promise<CounterpartySummary[]> {
-  const response = await fetch('/api/counterparties')
+  const response = await apiFetch('/api/counterparties')
   if (!response.ok) throw new Error(await errorDetail(response, "Nonna couldn't load your vendors."))
   return (await response.json()) as CounterpartySummary[]
 }
@@ -429,7 +429,7 @@ export interface FixOutcome {
 }
 
 export async function fixContract(contractId: number, fix: ContractFix): Promise<FixOutcome> {
-  const response = await fetch(`/api/contracts/${contractId}`, {
+  const response = await apiFetch(`/api/contracts/${contractId}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...fix, changed_by: CURRENT_USER }),
@@ -439,7 +439,7 @@ export async function fixContract(contractId: number, fix: ContractFix): Promise
 }
 
 export async function deleteContract(contractId: number, note: string): Promise<FixOutcome> {
-  const response = await fetch(`/api/contracts/${contractId}/delete`, {
+  const response = await apiFetch(`/api/contracts/${contractId}/delete`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ note, changed_by: CURRENT_USER }),
@@ -449,7 +449,7 @@ export async function deleteContract(contractId: number, note: string): Promise<
 }
 
 export async function fetchLibrary(counterpartyId: number): Promise<CounterpartyLibrary> {
-  const response = await fetch(`/api/counterparties/${counterpartyId}/library`)
+  const response = await apiFetch(`/api/counterparties/${counterpartyId}/library`)
   if (!response.ok) throw new Error(await errorDetail(response, "Nonna couldn't load that vendor."))
   return (await response.json()) as CounterpartyLibrary
 }
@@ -466,7 +466,7 @@ export interface ContractText {
 }
 
 export async function fetchContractText(contractId: number): Promise<ContractText> {
-  const response = await fetch(`/api/contracts/${contractId}/text`)
+  const response = await apiFetch(`/api/contracts/${contractId}/text`)
   if (!response.ok) throw new Error(await errorDetail(response, "Nonna couldn't load that contract."))
   return (await response.json()) as ContractText
 }
@@ -503,7 +503,7 @@ export interface AmendedContract {
 
 // A contract as it reads today, with its amendments applied
 export async function fetchAsAmended(contractId: number): Promise<AmendedContract> {
-  const response = await fetch(`/api/contracts/${contractId}/as-amended`)
+  const response = await apiFetch(`/api/contracts/${contractId}/as-amended`)
   if (!response.ok) throw new Error(await errorDetail(response, "Nonna couldn't apply the amendments."))
   return (await response.json()) as AmendedContract
 }
@@ -562,7 +562,7 @@ export interface PlaybookCheck {
 }
 
 export async function fetchPlaybook(): Promise<PlaybookCheck> {
-  const response = await fetch('/api/playbook')
+  const response = await apiFetch('/api/playbook')
   if (!response.ok) throw new Error(await errorDetail(response, "Nonna couldn't load the playbook."))
   return (await response.json()) as PlaybookCheck
 }
@@ -578,7 +578,7 @@ export async function updatePlaybookRule(
     set_by: string
   },
 ): Promise<PlaybookRule> {
-  const response = await fetch(`/api/playbook/${clauseType}`, {
+  const response = await apiFetch(`/api/playbook/${clauseType}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(change),
@@ -589,7 +589,7 @@ export async function updatePlaybookRule(
 
 // Record the GC's sign-off on an off-playbook term in a signed contract
 export async function recordPlaybookException(clauseId: number, signOff: GcSignOff): Promise<PlaybookException> {
-  const response = await fetch(`/api/clauses/${clauseId}/playbook-exception`, {
+  const response = await apiFetch(`/api/clauses/${clauseId}/playbook-exception`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...signOff, recorded_by: CURRENT_USER }),
@@ -600,7 +600,7 @@ export async function recordPlaybookException(clauseId: number, signOff: GcSignO
 
 // Withdraw a GC exception. It stays in the history, and the term is flagged again.
 export async function withdrawPlaybookException(exceptionId: number, note: string): Promise<void> {
-  const response = await fetch(`/api/playbook-exceptions/${exceptionId}/withdraw`, {
+  const response = await apiFetch(`/api/playbook-exceptions/${exceptionId}/withdraw`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ withdrawn_by: CURRENT_USER, note }),
@@ -649,7 +649,7 @@ export interface DecisionHistory {
 }
 
 export async function fetchDecisionHistory(counterpartyId: number): Promise<DecisionHistory> {
-  const response = await fetch(`/api/counterparties/${counterpartyId}/decisions`)
+  const response = await apiFetch(`/api/counterparties/${counterpartyId}/decisions`)
   if (!response.ok) throw new Error(await errorDetail(response, "Nonna couldn't load the decision history."))
   return (await response.json()) as DecisionHistory
 }
@@ -679,13 +679,13 @@ export interface RelationshipNotes {
 }
 
 export async function fetchNotes(counterpartyId: number): Promise<RelationshipNotes> {
-  const response = await fetch(`/api/counterparties/${counterpartyId}/notes`)
+  const response = await apiFetch(`/api/counterparties/${counterpartyId}/notes`)
   if (!response.ok) throw new Error(await errorDetail(response, "Nonna couldn't load the team's notes."))
   return (await response.json()) as RelationshipNotes
 }
 
 export async function addNote(counterpartyId: number, topic: NoteTopic, body: string): Promise<RelationshipNote> {
-  const response = await fetch(`/api/counterparties/${counterpartyId}/notes`, {
+  const response = await apiFetch(`/api/counterparties/${counterpartyId}/notes`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ topic, body, written_by: CURRENT_USER }),
@@ -696,7 +696,7 @@ export async function addNote(counterpartyId: number, topic: NoteTopic, body: st
 
 // Archive a note. It stays in the history, it just stops showing as current.
 export async function archiveNote(noteId: number): Promise<RelationshipNote> {
-  const response = await fetch(`/api/notes/${noteId}/archive`, {
+  const response = await apiFetch(`/api/notes/${noteId}/archive`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ archived_by: CURRENT_USER }),
@@ -763,14 +763,14 @@ export interface PrecedenceReport {
 }
 
 export async function fetchPrecedence(counterpartyId: number): Promise<PrecedenceReport> {
-  const response = await fetch(`/api/counterparties/${counterpartyId}/precedence`)
+  const response = await apiFetch(`/api/counterparties/${counterpartyId}/precedence`)
   if (!response.ok) throw new Error(await errorDetail(response, "Nonna couldn't line up the SOWs and the MSA."))
   return (await response.json()) as PrecedenceReport
 }
 
 // The attorney's call on which term controls. Append-only: a new call replaces the old one in effect.
 export async function recordPrecedenceCall(sowClauseId: number, controls: Controls, note: string): Promise<ControlCall> {
-  const response = await fetch(`/api/clauses/${sowClauseId}/precedence-call`, {
+  const response = await apiFetch(`/api/clauses/${sowClauseId}/precedence-call`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ controls, note, decided_by: CURRENT_USER }),
@@ -808,7 +808,7 @@ export interface Draft {
 
 // Start a new SOW from this vendor's last one and a short brief. Nothing is saved.
 export async function makeDraft(counterpartyId: number, brief: string): Promise<Draft> {
-  const response = await fetch(`/api/counterparties/${counterpartyId}/drafts`, {
+  const response = await apiFetch(`/api/counterparties/${counterpartyId}/drafts`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ brief, contract_type: 'SOW' }),
@@ -819,7 +819,7 @@ export async function makeDraft(counterpartyId: number, brief: string): Promise<
 
 // Download the reviewed draft (with any edits) as a Word file
 export async function downloadDraft(draft: Draft): Promise<void> {
-  const response = await fetch('/api/drafts/docx', {
+  const response = await apiFetch('/api/drafts/docx', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(draft),
@@ -860,19 +860,19 @@ export interface CalendarSyncResult {
 export const GOOGLE_CALENDAR_CONNECT_URL = '/api/google-calendar/connect'
 
 export async function fetchCalendarStatus(): Promise<CalendarStatus> {
-  const response = await fetch('/api/google-calendar/status')
+  const response = await apiFetch('/api/google-calendar/status')
   if (!response.ok) throw new Error(await errorDetail(response, "Couldn't check Google Calendar."))
   return (await response.json()) as CalendarStatus
 }
 
 export async function syncGoogleCalendar(): Promise<CalendarSyncResult> {
-  const response = await fetch('/api/google-calendar/sync', { method: 'POST' })
+  const response = await apiFetch('/api/google-calendar/sync', { method: 'POST' })
   if (!response.ok) throw new Error(await errorDetail(response, "Couldn't sync Google Calendar."))
   return (await response.json()) as CalendarSyncResult
 }
 
 export async function disconnectGoogleCalendar(): Promise<CalendarStatus> {
-  const response = await fetch('/api/google-calendar/disconnect', { method: 'POST' })
+  const response = await apiFetch('/api/google-calendar/disconnect', { method: 'POST' })
   if (!response.ok) throw new Error(await errorDetail(response, "Couldn't disconnect Google Calendar."))
   return (await response.json()) as CalendarStatus
 }
@@ -884,17 +884,21 @@ export async function disconnectGoogleCalendar(): Promise<CalendarStatus> {
 // ---------------------------------------------------------------------------
 
 export interface OnePagerDeadline {
-  source: { id: number }
+  source: QueueSource // the contract whose term this is
+  term_source: QueueSource // where the term came from (the contract itself, or an amendment)
+  clause_id: number // the term clause, so the Library can open it
   status: string
   notice_deadline: string | null
   term_end: string | null
   action_date: string | null
-  summary: string
+  days_until: number | null
+  auto_renews: boolean | null
+  summary: string // plain English, written by code
 }
 
 // One vendor's deadlines, worked out in code, for the one-pager's "next date to watch"
 export async function fetchVendorDeadlines(counterpartyId: number): Promise<{ rows: OnePagerDeadline[] }> {
-  const response = await fetch(`/api/deadlines?counterparty_id=${counterpartyId}`)
+  const response = await apiFetch(`/api/deadlines?counterparty_id=${counterpartyId}`)
   if (!response.ok) throw new Error(await errorDetail(response, "Couldn't load deadlines."))
   return (await response.json()) as { rows: OnePagerDeadline[] }
 }
@@ -912,7 +916,7 @@ export interface Explanation {
 }
 
 export async function explainPhrase(phrase: string, context: string, contractId: number | null): Promise<Explanation> {
-  const response = await fetch('/api/explain', {
+  const response = await apiFetch('/api/explain', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ phrase, context, contract_id: contractId }),

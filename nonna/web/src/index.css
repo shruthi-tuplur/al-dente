@@ -29,6 +29,12 @@ body,
   margin: 0;
 }
 
+/* The page itself never scrolls; chat, Library, Review and Playbook each scroll inside */
+html,
+body {
+  overflow: hidden;
+}
+
 body {
   background: var(--page);
   color: var(--espresso);

@@ -275,7 +275,7 @@ def get_review_queue(session: Session, counterparty_id: int | None = None) -> li
     if counterparty_id is not None:
         query = query.where(Contract.counterparty_id == counterparty_id)
 
-        positions: dict[int, list[PositionOut]] = {}  # per counterparty, so each is loaded once
+    positions: dict[int, list[PositionOut]] = {}  # per counterparty, so each is loaded once
     rules = playbook.current_rules(session)
     items = []
     for c in session.scalars(query):
