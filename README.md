@@ -8,6 +8,8 @@ A library of legal AI tools built from real legal team bottlenecks, designed to 
 
 
 👉 **[Explore Nonna](https://github.com/shruthi-tuplur/al-dente/tree/main/nonna)**
+👉 **[Watch a demo](https://youtu.be/741hBqVw_CY)**
+
 
 ## Why this exists
 
